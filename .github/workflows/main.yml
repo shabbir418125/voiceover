@@ -1,0 +1,30 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build app
+        run: |
+          set -euo pipefail
+          APP=VoiceStudio
+          rm -rf build
+          mkdir -p build/$APP.app/Contents/MacOS
+          swiftc -O -swift-version 5 -target x86_64-apple-macos13.0 Sources/main.swift -o build/$APP-x86_64
+          swiftc -O -swift-version 5 -target arm64-apple-macos13.0 Sources/main.swift -o build/$APP-arm64
+          lipo -create build/$APP-x86_64 build/$APP-arm64 -output build/$APP.app/Contents/MacOS/$APP
+          cp Info.plist build/$APP.app/Contents/Info.plist
+          codesign --force --deep --sign - build/$APP.app
+          ditto -c -k --keepParent build/$APP.app build/$APP.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: App-mac
+          path: build/VoiceStudio.zip
